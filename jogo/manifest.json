@@ -1,0 +1,20 @@
+{
+  "name": "App Blackjack Cartas",
+  "short_name": "Blackjack",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#071826",
+  "theme_color": "#0ea5a4",
+  "icons": [
+    {
+      "src": "https://api.iconify.design/emojione-v1:spade-suit.svg?color=%23f8f9fa",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "https://api.iconify.design/emojione-v1:spade-suit.svg?color=%23f8f9fa",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

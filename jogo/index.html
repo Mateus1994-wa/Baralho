@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Blackjack — Você vs Dealer</title>
+  <meta name="theme-color" content="#0b1020"/>
+
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root{--bg:#071826;--card:#f8f9fa;--accent:#0ea5a4}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#071826 0%, #0b1020 60%);font-family:Inter,system-ui,Arial;color:var(--card);display:flex;align-items:center;justify-content:center;padding:18px}
+    .game{width:980px;max-width:100%;background:rgba(255,255,255,0.03);border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    h1{font-size:20px;margin:0}
+    .controls button{background:transparent;border:1px solid rgba(255,255,255,0.12);color:var(--card);padding:8px 12px;border-radius:8px;margin-left:8px;cursor:pointer}
+    .board{display:flex;gap:12px}
+    .panel{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:10px}
+    .hand{min-height:140px;display:flex;gap:8px;align-items:flex-end}
+    .card-img{width:84px;height:120px;border-radius:6px;box-shadow:0 6px 12px rgba(2,6,23,0.5);object-fit:contain}
+    .info{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+    .actions{margin-top:12px}
+    .big-btn{background:var(--accent);border:none;color:#022;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;margin-right:8px}
+    .subtle{background:transparent;border:1px solid rgba(255,255,255,0.08);padding:8px 12px;border-radius:8px;color:var(--card);cursor:pointer}
+    .log{margin-top:12px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;height:72px;overflow:auto;font-size:14px}
+    footer{margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+    .install-btn{background:#fff;color:#022;border-radius:8px;padding:8px 10px;font-weight:700;cursor:pointer;border:none}
+    @media(max-width:720px){.board{flex-direction:column}.card-img{width:56px;height:80px}}
+  </style>
+</head>
+<body>
+<div class="game">
+  <header>
+    <h1>Blackjack — Você vs Dealer</h1>
+    <div class="controls">
+      <button id="newGame">Novo Jogo</button>
+      <button id="resetBtn">Reiniciar</button>
+      <button id="installBtn" class="install-btn" style="display:none">Instalar app</button>
+    </div>
+  </header>
+
+  <div class="board">
+    <div class="panel">
+      <h3>Dealer</h3>
+      <div class="hand" id="dealerHand"></div>
+      <div class="info">
+        <div>Pontos: <span id="dealerScore">0</span></div>
+        <div id="dealerStatus"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Jogador</h3>
+      <div class="hand" id="playerHand"></div>
+      <div class="info">
+        <div>Pontos: <span id="playerScore">0</span></div>
+        <div id="playerStatus"></div>
+      </div>
+
+      <div class="actions">
+        <button class="big-btn" id="hitBtn">Pedir (Hit)</button>
+        <button class="subtle" id="standBtn">Parar (Stand)</button>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div>Regras: A soma mais próxima de 21 vence. Ás = 1 ou 11. Dealer para em 17+</div>
+    <div id="result" style="font-weight:700"></div>
+  </footer>
+</div>
+
+<!-- Script separado -->
+<script src="script.js">
+/* --- PWA install prompt --- */
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById("installBtn").style.display = "inline-block";
+});
+document.getElementById("installBtn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById("installBtn").style.display = "none";
+});
+
+/* --- Registrar service worker --- */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js")
+    .catch(err => console.warn("SW erro", err));
+}
+
+/* --- Blackjack game --- */
+const IMG_BASE = "https://deckofcardsapi.com/static/img/";
+const CARD_BACK = IMG_BASE + "back.png";
+const suits = ["S","H","D","C"];
+const ranks = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+let deck = [], player = [], dealer = [], gameOver = false;
+
+const dealerHandEl = document.getElementById("dealerHand");
+const playerHandEl = document.getElementById("playerHand");
+const dealerScoreEl = document.getElementById("dealerScore");
+const playerScoreEl = document.getElementById("playerScore");
+const hitBtn = document.getElementById("hitBtn");
+const standBtn = document.getElementById("standBtn");
+const newGameBtn = document.getElementById("newGame");
+const resetBtn = document.getElementById("resetBtn");
+const logEl = document.getElementById("log");
+const resultEl = document.getElementById("result");
+
+function createDeck(){deck=[];for(const s of suits){for(const r of ranks){deck.push({suit:s,rank:r});}}}
+function shuffle(){for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}}
+function draw(){return deck.pop();}
+function cardValue(card){if(!card) return 0;const r=card.rank;if(r==="A") return 11;if(["J","Q","K"].includes(r)) return 10;return parseInt(r,10);}
+function handValue(hand){let total=0,aces=0;for(const c of hand){if(c.rank==="A"){aces++;total+=11;}else total+=cardValue(c);}while(total>21&&aces>0){total-=10;aces--;}return total;}
+function getCardImage(card){if(!card) return CARD_BACK;let v=card.rank;if(v==="10") v="0";return IMG_BASE+v+card.suit+".png";}
+function renderHand(el,hand,hideFirst){el.innerHTML="";hand.forEach((c,i)=>{const img=document.createElement("img");img.className="card-img";img.src=(hideFirst&&i===0)?CARD_BACK:getCardImage(c);el.appendChild(img);});}
+function updateScores(hideDealerFirst=true){playerScoreEl.textContent=handValue(player);dealerScoreEl.textContent=hideDealerFirst?handValue(dealer.slice(1))+" (1 carta oculta)":handValue(dealer);}
+function startGame(){createDeck();shuffle();player=[];dealer=[];gameOver=false;resultEl.textContent="";logEl.innerHTML="";player.push(draw());dealer.push(draw());player.push(draw());dealer.push(draw());render(true);log("Novo jogo!");if(handValue(player)===21) stand();}
+function render(hideDealerFirst=true){renderHand(playerHandEl,player,false);renderHand(dealerHandEl,dealer,hideDealerFirst);updateScores(hideDealerFirst);}
+function log(msg){const p=document.createElement("div");p.textContent=msg;logEl.prepend(p);}
+function hit(){if(gameOver) return;player.push(draw());log("Você pediu carta.");render(true);if(handValue(player)>21) endGame();}
+function stand(){if(gameOver) return;log("Você parou. Turno do dealer...");render(false);while(handValue(dealer)<17){dealer.push(draw());log("Dealer pede carta.");}endGame();}
+function endGame(){gameOver=true;render(false);const p=handValue(player),d=handValue(dealer);let msg="";if(p>21) msg="Você estourou! Dealer vence.";else if(d>21) msg="Dealer estourou! Você vence.";else if(p===d) msg="Empate (Push).";else if(p>d) msg="Você vence!";else msg="Dealer vence.";resultEl.textContent=msg;log("Resultado: "+msg);}
+
+hitBtn.addEventListener("click",()=>!gameOver&&hit());
+standBtn.addEventListener("click",()=>!gameOver&&stand());
+newGameBtn.addEventListener("click",()=>startGame());
+resetBtn.addEventListener("click",()=>{createDeck();shuffle();player=[];dealer=[];gameOver=false;resultEl.textContent="";dealerHandEl.innerHTML="";playerHandEl.innerHTML="";logEl.innerHTML="";dealerScoreEl.textContent="0";playerScoreEl.textContent="0";});
+startGame();
+</script>
+</body>
+</html>
